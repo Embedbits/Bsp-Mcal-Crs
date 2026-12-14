@@ -15,7 +15,80 @@ This README is the landing page and the **specification of the interface** (mast
 own README with everything that is specific to the family: the instances of the device, their settings and the status of
 the implementation.
 
-> **Status: design.** No implementation exists yet, the interface below is a proposal. Stories and branches follow.
+> **Status: STM32C0 implemented (version 0.1.0, branch `Dev/STM32C0`, local, not released).** The STM32H5 module is ported to
+> STM32C0 (RM0490 chapter 7), the public interface (`Crs_Port.h`) is unchanged. Verified: unit tests (Unity + CMock + RegMem) on all
+> 12 STM32C0 configurations (105 test cases of `Test_Crs.c` on every configuration: STM32C071x8 / C071xB run 100 and ignore the 5
+> "not available" tests, the other 10 configurations run 6 and ignore 99) and a compilation of the module for the 6 device lines. The integration tests are compiled and linked for
+> STM32C011x6, STM32C071xB and STM32C092xC, never run on hardware. See the section "STM32C0 specifics" below.
+> The text of the next note describes the STM32H5 implementation.
+>
+> **Status: STM32H5 implemented (version 0.1.0).** The interface below is implemented for STM32H5 in `Crs_Port.h` /
+> `Crs_Types.h` (branch `Dev/STM32H5`), the registers are accessed only by the private `Crs_Reg.c/h`. Verified: unit tests (Unity +
+> CMock + RegMem, 99 test cases) on all 12 STM32H5 lines (H503, H523, H533, H543, H553, H562, H563, H573, H5E4, H5E5, H5F4, H5F5)
+> and a compilation of the module for the 12 line defines. The integration tests (`Tests/IntegrationTests`) are only compiled
+> (`STM32H503xB_IntegrationTest`, `STM32H563xI_IntegrationTest`), they have not been run on a board yet. Other families: stories
+> and branches follow.
+>
+> Notes of the STM32H5 implementation:
+> - **Sources** (`crs_SyncSource_t`, the sources of the line only): `CRS_SYNC_SRC_USB_SOF` (SYNCSRC = 2, the USB_DRD_FS or the
+>   USB_OTG_FS of the line), `CRS_SYNC_SRC_LSE` (1), `CRS_SYNC_SRC_PIN` (0) and, on the lines with the USB_OTG_HS (STM32H5E5, STM32H5F5),
+>   `CRS_SYNC_SRC_USB_HS_SOF` (3). The `CRS_SYNC` pin is PB3 (AF10) on all 12 lines (`crs_SyncPin_t`: `CRS_SYNC_PIN_PB3`,
+>   `CRS_SYNC_PIN_UNUSED`; the pin is the JTDO / TRACESWO pin after the reset). `Crs_InitSyncGpio` configures it (call it before
+>   `Crs_Init` with `CRS_SYNC_SRC_PIN`), the pin has no instance item in its name because the CRS has one instance. The trim is
+>   6 bits wide (`CRS_TRIMMING_MIN` ... `CRS_TRIMMING_MAX` = 0 ... 63, `CRS_TRIMMING_DEFAULT` = 32).
+> - **Calculation.** `SyncFrequency` is the frequency after the prescaler. The number of ticks between two events is
+>   `round( target / sync )`, `RELOAD = ticks - 1` (the rounding is the difference to the truncating formula of the
+>   specification, it halves the error of the target: 32768 Hz gives 1465 ticks). The error limit `FELIM` is the half of the trimming
+>   step of the HSI48 in ticks, rounded up (typical step 0.175 %, datasheet; 42 for 48000 ticks). A combination is rejected before any
+>   register is written when the ticks do not fit the 16-bit counter or `RELOAD` is not above `128 * FELIM` (reference manual): for the
+>   48 MHz target the synchronization frequency is 733 Hz ... 369 kHz. The target frequency has to be inside the guaranteed trimming
+>   coverage of the HSI48 (48 MHz +-4.7 %).
+> - **State.** The state follows the last synchronization event: any error event (`TRIMOVF`, `SYNCMISS`, `SYNCERR`) is
+>   `CRS_SYNC_ERROR`, `SYNCWARNF` (error from three times the limit, two trimming steps) is `CRS_SYNC_WARNING`, `SYNCOKF` is
+>   `CRS_SYNC_OK` when the captured error is below the limit, otherwise `CRS_SYNC_TRIMMING` (one more step is needed; the state
+>   after the start until the first event is `CRS_SYNC_TRIMMING` too), `CRS_SYNC_OFF` while the trimming is stopped. The thresholds
+>   are the ones of the hardware flags (the description "above half of the limit" of the specification is replaced by them). The
+>   flags are sticky. They are evaluated (the stored state is updated from all pending events, so no event is lost) and
+>   acknowledged in three places only: by the interrupt handler (all flags, the callbacks are called), by `Crs_Task` (polling,
+>   only the flags without an enabled interrupt) and by the explicit function `Crs_Set_EventsClear` (see below). **No getter has a
+>   side effect:** `Crs_Get_SyncState` returns the stored state (`CRS_SYNC_OFF` while the trimming is stopped, an error when the
+>   module is not initialized), it does not evaluate the pending events, does not clear a flag and writes no register; the other
+>   getters (`Crs_Get_FrequencyError`, `Crs_Get_Trimming`, `Crs_Get_IrqPriority`, `Crs_Get_DefaultConfig`, `Crs_Get_ModuleVersion`) only
+>   read. `Crs_Get_FrequencyError` returns the captured error (ticks, `CRS_ERROR_DIR_UP` / `DOWN`). **The stored state is stale unless
+>   the application calls `Crs_Task` periodically, uses the callbacks (the interrupt handler evaluates the events), or calls
+>   `Crs_Set_EventsClear` before it reads the state.**
+> - **Acknowledgement of events** (`crs_Event_t`, `crs_EventMask_t` in `Crs_Types.h`; the function is an addition to the interface of
+>   the specification, the other families take it over with the same signature): `Crs_Set_EventsClear( eventMask )` first evaluates all
+>   pending events (the stored state is updated as by `Crs_Task`) and then acknowledges the pending events selected by the mask
+>   (`CRS_EVENT_SYNC_OK`, `CRS_EVENT_SYNC_WARNING`, `CRS_EVENT_EXPECTED_SYNC`, `CRS_EVENT_TRIM_LIMIT`, `CRS_EVENT_SYNC_MISSED`,
+>   `CRS_EVENT_SYNC_OUT_OF_RANGE`, `CRS_EVENT_ERROR_ANY`, `CRS_EVENT_ALL`). No callback is called, also for an event with an enabled
+>   interrupt. The three error events share one acknowledge bit of the hardware: a selected pending error event acknowledges all pending
+>   error events (their evaluation is stored as `CRS_SYNC_ERROR`). Events which are not selected stay pending. The empty mask
+>   (`CRS_EVENT_NONE`) evaluates and acknowledges nothing. A mask with a bit which is not an event and a module which is not initialized
+>   return `CRS_REQUEST_ERROR` before any register is written. The function is not refused while the trimming is stopped (nothing in the
+>   module requires it): the state stays `CRS_SYNC_OFF` and the pending selected flags are acknowledged as by the interrupt handler.
+> - **Interrupt.** Each configured callback enables its interrupt (`ESYNCIE`, `SYNCOKIE`, `SYNCWARNIE`, `ERRIE`), the NVIC line is
+>   activated when at least one callback is configured. The callbacks are `crs_ExpectedSyncIsr_t`, `crs_SyncOkIsr_t`,
+>   `crs_SyncWarningIsr_t` (no parameter) and `crs_ErrorIsr_t` with the error mask `crs_Error_t` (`CRS_ERROR_TRIM_LIMIT`,
+>   `CRS_ERROR_SYNC_MISSED`, `CRS_ERROR_SYNC_OUT_OF_RANGE`). A synchronization source of 32768 Hz without prescaler raises one event
+>   per 30 us, so use the prescaler (32 gives 1024 Hz) when the OK or the expected synchronization callback is configured.
+> - **Start and stop.** `Crs_Init` writes the configuration and the start trim and leaves the trimming stopped, the configuration
+>   is refused while the trimming runs. `Crs_Set_AutoTrimActive` checks through the Rcc module that the HSI48 oscillator runs (an
+>   error otherwise, the module never starts it), clears the flags and sets `AUTOTRIMEN` and `CEN`. The LSE is not checked (a missing
+>   reference is reported as `CRS_SYNC_ERROR`). `Crs_Set_Trimming` needs the automatic trimming stopped, `Crs_Set_SoftwareSync` needs it
+>   running. `Crs_Deinit` stops the trimming, disables the interrupts and the CRS clock, the oscillator keeps the last trim. Every
+>   register write is verified by a read-back, on a mismatch `Crs_Init` deinitializes the module and returns an error.
+> - **Overlap with the Rcc module.** `Rcc_Set_Hsi48TrimActive` of the Rcc module drives the same CRS registers (through the LL
+>   functions). The two must not be used at the same time. `Crs_Init` is refused (error, nothing changed) while `CEN` or `AUTOTRIMEN`
+>   is set by another driver; the migration of the Rcc module to this module (and of the Usb module, which uses the Rcc function) is a
+>   separate step.
+> - **Hardware limit of the error acknowledgement.** The three error flags (`TRIMOVF`, `SYNCMISS`, `SYNCERR`) are cleared by one
+>   acknowledge bit (`ERRC`), the hardware has no separate bit per error flag. When an error event is pending, the evaluation reads the
+>   status register and then writes `ERRC`; an error event that arrives between the read and the write is acknowledged without
+>   evaluation (it is neither reported in the error mask of the callback nor stored; while the trimming runs the stored state is
+>   `CRS_SYNC_ERROR` already because of the earlier error event). The module cannot avoid it.
+> - **Errata.** No CRS item was found in the device errata available for the lines (ES0561, ES0565, ES0621); the errata of the
+>   other lines were not available.
 
 ---
 
@@ -59,14 +132,16 @@ Rules:
 1. `Crs_Init` configures the source, the frequencies and the limit and leaves the trimming **stopped**; `Crs_Set_AutoTrimActive` starts it.
    The module checks that the oscillator is running (an error otherwise - the RCC module starts it).
 2. The configuration is changed only while the automatic trimming is stopped.
-3. `Crs_Get_SyncState` returns `CRS_SYNC_OFF`, `CRS_SYNC_TRIMMING` (the error is outside the limit, the trim is moving), `CRS_SYNC_OK`,
+3. `Crs_Get_SyncState` returns the stored state `CRS_SYNC_OFF`, `CRS_SYNC_TRIMMING` (the error is outside the limit, the trim is moving), `CRS_SYNC_OK`,
    `CRS_SYNC_WARNING` (the error is above half of the limit), `CRS_SYNC_ERROR` (the trim is at its limit, or the reference does not arrive);
+   the getter has no side effect and does not evaluate the events, so the application calls `Crs_Task` periodically, uses the callbacks, or calls
+   `Crs_Set_EventsClear` (it evaluates the pending events and acknowledges the selected ones); otherwise the stored state is stale.
    `Crs_Get_FrequencyError` returns the last error and its direction.
 4. `Crs_Set_Trimming` writes a manual trim (for example the value stored from the last run) and `Crs_Get_Trimming` reads the current one, so an
    application can start from a known trim and reach the synchronization immediately.
 5. `Crs_Set_SoftwareSync` generates one synchronization event by the software (a test or a one-shot calibration).
 6. The callbacks (expected synchronization, synchronization OK, warning, error) are called from the interrupt; the flags are cleared
-   by the module.
+   by the module (by the interrupt handler, by `Crs_Task` for the events without an enabled interrupt, and by `Crs_Set_EventsClear`).
 
 ---
 
@@ -77,7 +152,8 @@ master.
 
 | Family | Branch | Clock recovery | Status |
 |---|---|---|---|
-| STM32H5 | `Dev/STM32H5` | `CRS` of the HSI48, 6-bit trim, sources USB SOF / LSE / `CRS_SYNC` pin, TrustZone aliases | planned (first) |
+| STM32H5 | `Dev/STM32H5` | `CRS` of the HSI48, 6-bit trim, sources USB SOF / LSE / `CRS_SYNC` pin (PB3) / USB OTG HS SOF (STM32H5E5, STM32H5F5), TrustZone aliases | implemented (0.1.0) |
+| STM32C0 | `Dev/STM32C0` | `CRS` of the HSIUSB48 on STM32C071 only, 7-bit trim, sources USB SOF / LSE / `CRS_SYNC` pin (PA8, PF0); the other lines return `CRS_REQUEST_ERROR` | implemented (0.1.0), unit tests, not released |
 | STM32U5 | `Dev/STM32U5` | `CRS` | planned |
 | STM32G4, STM32L4 | `Dev/STM32G4`, `Dev/STM32L4` | `CRS` on the lines with the HSI48 | planned |
 | STM32H7 | `Dev/STM32H7` | `CRS` on the lines with the HSI48 | planned |
@@ -95,7 +171,7 @@ parameters (for example a synchronization source the device does not have, the m
 |---|---|
 | Module management | `Crs_Get_ModuleVersion`, `Crs_Init`, `Crs_Deinit`, `Crs_Task`, `Crs_Get_DefaultConfig` |
 | Control | `Crs_Set_AutoTrimActive`, `Crs_Set_AutoTrimInactive`, `Crs_Set_Trimming`, `Crs_Get_Trimming`, `Crs_Set_SoftwareSync` |
-| State | `Crs_Get_SyncState`, `Crs_Get_FrequencyError` |
+| State | `Crs_Get_SyncState`, `Crs_Get_FrequencyError`, `Crs_Set_EventsClear` |
 | Interrupts | `Crs_Set_IrqPriority` / `Get`, the callbacks are a part of the configuration |
 | Pins | `Crs_InitSyncGpio` |
 
@@ -115,16 +191,20 @@ crs_RequestState_t  Crs_Set_SoftwareSync       ( void );
 
 crs_RequestState_t  Crs_Get_SyncState          ( crs_SyncState_t * const syncState );
 crs_RequestState_t  Crs_Get_FrequencyError     ( crs_FreqError_t * const frequencyError );
+crs_RequestState_t  Crs_Set_EventsClear        ( crs_EventMask_t eventMask );
 ```
 
 Every function returns `CRS_REQUEST_OK` / `CRS_REQUEST_ERROR` and checks its parameters and the state of the module
-before it touches a register.
+before it touches a register. The getters have no side effect (they never evaluate or clear the events); the events are
+evaluated by the interrupt handler, by `Crs_Task` and by `Crs_Set_EventsClear`, so the application calls `Crs_Task`
+periodically, uses the callbacks, or calls `Crs_Set_EventsClear` before it reads the state, otherwise the stored state is stale.
 
 | Type | Meaning |
 |---|---|
 | `crs_Config_t` | Synchronization source, synchronization frequency, target frequency, prescaler, polarity, the start trim, callbacks, interrupt priority |
 | `crs_SyncState_t` | `CRS_SYNC_OFF`, `CRS_SYNC_TRIMMING`, `CRS_SYNC_OK`, `CRS_SYNC_WARNING`, `CRS_SYNC_ERROR` |
 | `crs_FreqError_t` | The error in counter ticks and the direction (`CRS_ERROR_DIR_UP` / `DOWN`) |
+| `crs_EventMask_t` | Bit mask of the events (`crs_Event_t`: `CRS_EVENT_SYNC_OK`, `CRS_EVENT_SYNC_WARNING`, `CRS_EVENT_EXPECTED_SYNC`, `CRS_EVENT_TRIM_LIMIT`, `CRS_EVENT_SYNC_MISSED`, `CRS_EVENT_SYNC_OUT_OF_RANGE`, `CRS_EVENT_ERROR_ANY`, `CRS_EVENT_ALL`) acknowledged by `Crs_Set_EventsClear` |
 | `crs_Trimming_t` | The trim value of the oscillator (the width of the family) |
 
 ---
@@ -148,9 +228,15 @@ crsConfig.TargetFrequency = 48000000u;
 (void)Crs_Init( &crsConfig );
 (void)Crs_Set_AutoTrimActive();
 
-/* the Usb module connects after: */
-for( uint32_t tryIdx = 0u; ( CRS_SYNC_OK != syncState ) && ( 1000u > tryIdx ); tryIdx++ )
+/* the Usb module connects after; the getter returns the stored state, the events are evaluated by Crs_Task
+   (or by the callbacks, or by Crs_Set_EventsClear) */
+for( uint32_t tryIdx = 0u;
+     ( CRS_SYNC_OK != syncState ) &&
+     ( 1000u       >  tryIdx    );
+     tryIdx++ )
 {
+    Crs_Task();
+
     (void)Crs_Get_SyncState( &syncState );
 }
 ```
@@ -201,6 +287,51 @@ All mandatory RCC, NVIC and GPIO configurations are handled internally.
   rules of the rejected changes while the trimming runs, the manual trim, the callbacks.
 - **Integration tests** (target, probe-rs): the HSI48 trimmed against the LSE measured by a timer, the lock time, the
   error state with the missing reference, the USB enumeration without a crystal.
+
+---
+
+## STM32C0 specifics
+
+- **Only STM32C071 has the CRS** (RM0490 chapter 7, `CRS_BASE` in the device header of STM32C071 only; STM32C011, C031, C051, C091 and
+  C092 have none). On the other lines every public function returns `CRS_REQUEST_ERROR`, no register is accessed, the pin items
+  `CRS_SYNC_PIN_PA8` / `CRS_SYNC_PIN_PF0` do not exist, `Crs_Get_ModuleVersion` still returns the version (`Crs.c` and `Crs_Reg.c`
+  are guarded by `#if defined(CRS)`). One test file for every line: the tests of the CRS have their body under
+  `#if defined(CRS)` and are ignored on these lines, where the "not available" tests check this behaviour (ignored on STM32C071).
+- **Oscillator:** the trimmed oscillator is the HSIUSB48 (`RCC_OSC_HSIUSB48`, the Rcc module of STM32C0 has no HSIUSB48 trimming of its own),
+  `Crs_Set_AutoTrimActive` requires it running. The peripheral clock is `RCC_PERIPH_CRS`. The CRS interrupt vector is shared with the RCC
+  (`NVIC_PERIPH_IRQ_RCC_CRS`, position 4).
+- **Usb module:** `Usb_Init()` with the HSIUSB48 kernel clock initializes this module (default configuration, `CRS_SYNC_SRC_USB_SOF`)
+  and starts the trimming, `Usb_Deinit()` deinitializes it; a trimming started by the application before `Usb_Init()` is kept.
+- **Trim:** 7 bits (`CRS_TRIMMING_MIN` ... `CRS_TRIMMING_MAX` = 0 ... 127, `CRS_TRIMMING_DEFAULT` = 64, the reset value).
+- **Sources** (`crs_SyncSource_t`): `CRS_SYNC_SRC_USB_SOF` (SYNCSRC = 2, USB_DRD_FS), `CRS_SYNC_SRC_LSE` (1), `CRS_SYNC_SRC_PIN` (0); the
+  selection 3 is reserved (no second USB, `CRS_SYNC_SRC_USB_HS_SOF` does not exist). `CRS_SYNC` pins (STM32CubeMX database):
+  `CRS_SYNC_PIN_PA8` (AF4) and `CRS_SYNC_PIN_PF0` (AF0, shared with OSC_IN, only on the packages with a separate PF0 pin).
+- **Error limit:** the formula of RM0490 7.4.6 with the typical trimming step of the datasheet (DS14693 Rev 2 Table 42: typical
+  0.11 %, maximum 0.18 %; STM32H5: 0.175 %), `FELIM = ceil( ticks * 0.11 % / 2 )`: 27 for 48000 ticks (the reset value 34 of
+  `CRS_CFGR.FELIM` belongs to the generic 0.14 % step of the reference manual), 1 for the LSE; the 48 MHz target synchronization
+  frequency range is 733 Hz ... 369 kHz. On a part with a step above 0.11 % the best trim can lie up to half its step from the target
+  (0.09 % = 43 ticks with 0.18 %), above the limit: the hardware then moves the trim between the two neighbouring values and the state
+  stays `CRS_SYNC_TRIMMING`, the frequency stays inside half a step (far inside the 0.25 % of the USB). The accepted target
+  frequency is 48 MHz +-6 %, the minimum user trimming coverage of the HSIUSB48 (datasheet DS14693 Rev 2 Table 42: +-64 steps,
+  minimum +-6 %, typical +-7 %). The coverage is counted from the untrimmed frequency (accuracy +-3 %
+  at 3.0 - 3.6 V and -15 - 85 C, +-4.5 % at 2.0 - 3.6 V and -40 - 125 C), so a target near the limit can stay unreachable on a part;
+  the trimming then reports the trim limit (`CRS_SYNC_ERROR`).
+- **Device errata:** ES0618 (STM32C071x8 / xB) lists no item for the CRS or the HSIUSB48 oscillator; no workaround is implemented
+  (ES0618 section 2 USB: bidirectional break mode and the early CTR interrupt are items of the USB peripheral, not of the CRS).
+- **Integration tests** (`Tests/IntegrationTests`, EmBi_Platform `CMake/IntegrationTesting`): `ItTest_Crs.c` is built for every
+  line (16 test cases: the version, 12 tests of the CRS ignored on the lines without it, 3 "not available" tests ignored on
+  STM32C071). STM32C071: 12 test cases of the CRS (no external wiring,
+  no USB host): default configuration and trim, rejected synchronization frequency, manual trim write / read back and its refusal while the
+  trimming runs, the pin PA8 (alternate function 4), the missing reference reported as `CRS_SYNC_ERROR` (one software event starts the
+  frequency error counter, then `SYNCMISS`), no event without a first synchronization event, `Crs_Set_EventsClear` evaluating the pending
+  error, the error callback of the interrupt, two software events captured as an error in direction down, the trimming against the LSE
+  (ignored when the LSE crystal does not start), refusal of a second `Crs_Init` while the trimming runs, `Crs_Deinit`. Other lines:
+  the version and 3 test cases, every function returns `CRS_REQUEST_ERROR`. The time base is SysTick (1 ms, RCC module), the
+  Cortex-M0+ has no DWT; `ItTarget_Crs.c` is the ARMv6-M target of the other STM32C0 test sets. The tests are compiled and linked for
+  STM32C011x6, STM32C071xB and STM32C092xC only (flash text + data / RAM data + bss: 9.3 KB / 4.0 KB, 14.4 KB / 4.1 KB and
+  9.5 KB / 4.0 KB), no STM32C0 board is available, they were never run on hardware.
+- **Not verified:** the module was not run on hardware (no STM32C0 board is available), also the start of the frequency error counter
+  with the first synchronization event (measured on STM32H5 boards) is not verified on STM32C071.
 
 ---
 
