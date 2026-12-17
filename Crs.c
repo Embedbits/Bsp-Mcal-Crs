@@ -235,7 +235,7 @@ crs_ModuleVersion_t Crs_Get_ModuleVersion( void )
  *        (clock, interrupt, mismatch of the read-back) deinitializes the module (\ref Crs_Deinit)
  *        and returns \ref CRS_REQUEST_ERROR.
  *
- * \param crsConfig [in]: Pointer to CRS configuration, see \ref crs_Config_t. Must not be NULL.
+ * \param crsConfig [in]: Pointer to CRS configuration, see \ref crs_Config_t. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -348,7 +348,7 @@ void Crs_Task( void )
  * frequency 48 MHz, prescaler 1, rising edge, start trim in the middle of the range, no
  * callback, interrupt priority 0.
  *
- * \param crsConfig [out]: Pointer to store default configuration. Must not be NULL.
+ * \param crsConfig [out]: Pointer to store default configuration. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -541,7 +541,7 @@ crs_RequestState_t Crs_Set_Trimming( crs_Trimming_t trimming )
  *
  * \pre   Module shall be initialized by \ref Crs_Init; otherwise \ref CRS_REQUEST_ERROR.
  *
- * \param trimming [out]: Pointer to store the trim value. Must not be NULL.
+ * \param trimming [out]: Pointer to store the trim value. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -619,7 +619,7 @@ crs_RequestState_t Crs_Set_SoftwareSync( void )
  * \pre   Module shall be initialized by \ref Crs_Init; otherwise \ref CRS_REQUEST_ERROR and
  *        the output is not changed.
  *
- * \param syncState [out]: Pointer to store the synchronization state. Must not be NULL.
+ * \param syncState [out]: Pointer to store the synchronization state. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -662,7 +662,7 @@ crs_RequestState_t Crs_Get_SyncState( crs_SyncState_t * const syncState )
  * \pre   Module shall be initialized by \ref Crs_Init; otherwise \ref CRS_REQUEST_ERROR and
  *        the output is not changed.
  *
- * \param frequencyError [out]: Pointer to store the error and its direction. Must not be NULL.
+ * \param frequencyError [out]: Pointer to store the error and its direction. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -780,7 +780,7 @@ crs_RequestState_t Crs_Set_IrqPriority( crs_IrqPrio_t irqPrio )
  *
  * \pre   Module shall be initialized by \ref Crs_Init; otherwise \ref CRS_REQUEST_ERROR.
  *
- * \param irqPrio [out]: Pointer to store the interrupt priority. Must not be NULL.
+ * \param irqPrio [out]: Pointer to store the interrupt priority. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -873,8 +873,8 @@ crs_RequestState_t Crs_InitSyncGpio( crs_SyncPin_t syncPin )
  * Nothing is written to the hardware. All items of the lists, the start trim, the target frequency
  * (inside the trimming coverage of the HSI48) and the synchronization frequency are checked.
  *
- * \param crsConfig  [in]: Pointer to CRS configuration. Must not be NULL.
- * \param calcConfig [out]: Pointer to store the reload value and the error limit. Must not be NULL.
+ * \param crsConfig  [in]: Pointer to CRS configuration. Must not be CRS_NULL_PTR.
+ * \param calcConfig [out]: Pointer to store the reload value and the error limit. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if the configuration is valid.
  *         Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -923,7 +923,7 @@ static crs_RequestState_t Crs_Calc_Config( const crs_Config_t * const crsConfig,
  *
  * \param targetFreq [in]: Target frequency of the oscillator in Hz (not zero)
  * \param syncFreq   [in]: Frequency of the synchronization signal after the prescaler in Hz (not zero)
- * \param calcConfig [out]: Pointer to store the reload value and the error limit. Must not be NULL.
+ * \param calcConfig [out]: Pointer to store the reload value and the error limit. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if the values were calculated.
  *         Otherwise returns \ref CRS_REQUEST_ERROR (output is not changed).
@@ -981,8 +981,8 @@ static crs_RequestState_t Crs_Calc_Reload( crs_FreqHz_t targetFreq,
  * The module is marked initialized after the check that no other driver trims the oscillator,
  * a failure of the following steps deinitializes the module.
  *
- * \param crsConfig  [in]: Pointer to CRS configuration. Must not be NULL.
- * \param calcConfig [in]: Pointer to the values of the hardware. Must not be NULL.
+ * \param crsConfig  [in]: Pointer to CRS configuration. Must not be CRS_NULL_PTR.
+ * \param calcConfig [in]: Pointer to the values of the hardware. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if the module is configured
  *         as required. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -1044,8 +1044,8 @@ static crs_RequestState_t Crs_Set_Hardware( const crs_Config_t * const crsConfig
 /**
  * \brief Writes the configuration of the module: interrupt, registers, callbacks.
  *
- * \param crsConfig  [in]: Pointer to CRS configuration. Must not be NULL.
- * \param calcConfig [in]: Pointer to the values of the hardware. Must not be NULL.
+ * \param crsConfig  [in]: Pointer to CRS configuration. Must not be CRS_NULL_PTR.
+ * \param calcConfig [in]: Pointer to the values of the hardware. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if all register values were
  *         read back. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -1122,7 +1122,7 @@ static crs_RequestState_t Crs_Set_Registers( const crs_Config_t * const crsConfi
 /**
  * \brief Configures and activates the interrupt when at least one callback is configured.
  *
- * \param crsConfig [in]: Pointer to CRS configuration. Must not be NULL.
+ * \param crsConfig [in]: Pointer to CRS configuration. Must not be CRS_NULL_PTR.
  *
  * \return Function processing state. Returns \ref CRS_REQUEST_OK if the interrupt is not used or
  *         is active. Otherwise returns \ref CRS_REQUEST_ERROR.
@@ -1216,7 +1216,7 @@ static void Crs_Reset_RuntimeData( void )
 /**
  * \brief Returns the interrupt sources of the configured callbacks.
  *
- * \param crsConfig [in]: Pointer to CRS configuration. Must not be NULL.
+ * \param crsConfig [in]: Pointer to CRS configuration. Must not be CRS_NULL_PTR.
  *
  * \return Bit mask of \ref crs_Irq_t items, \ref CRS_IRQ_NONE if no callback is configured.
  */

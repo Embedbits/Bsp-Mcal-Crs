@@ -240,7 +240,7 @@ void setUp( void )
 {
     TEST_ASSERT_EQUAL( REGMEM_REQUEST_OK, RegMem_Reset() );
 
-    utCrs_Isr             = NULL;
+    utCrs_Isr             = CRS_NULL_PTR;
     utCrs_ExpectedSyncCnt = 0u;
     utCrs_SyncOkCnt       = 0u;
     utCrs_SyncWarningCnt  = 0u;
@@ -282,12 +282,12 @@ void Ut_Crs_Get_ModuleVersion_ReturnsVersion( void )
 /**
  * \brief   Crs_Get_DefaultConfig() fills default configuration.
  *
- * \details Reads default configuration, then calls the function with NULL.
+ * \details Reads default configuration, then calls the function with CRS_NULL_PTR.
  *
  * \par Expected results
  * - CRS_REQUEST_OK, USB start of frame 1 kHz, target 48 MHz, prescaler 1, rising edge,
  *   start trim 32, no callback, priority 0.
- * - NULL pointer: CRS_REQUEST_ERROR.
+ * - CRS_NULL_PTR pointer: CRS_REQUEST_ERROR.
  */
 void Ut_Crs_Get_DefaultConfig_ReturnsDefaults( void )
 {
@@ -307,7 +307,7 @@ void Ut_Crs_Get_DefaultConfig_ReturnsDefaults( void )
     TEST_ASSERT_NULL( config.ErrorIsr );
     TEST_ASSERT_EQUAL_UINT32( 0u,                    config.IrqPriority );
 
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_DefaultConfig( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_DefaultConfig( CRS_NULL_PTR ) );
 }
 
 /* =========================== SYNCHRONIZATION SOURCES ====================== */
@@ -692,16 +692,16 @@ void Ut_Crs_Init_ItemOutOfList_ReturnsErrorWithoutAccess( void )
 
 
 /**
- * \brief   Crs_Init() rejects NULL configuration.
+ * \brief   Crs_Init() rejects CRS_NULL_PTR configuration.
  *
- * \details Calls Crs_Init() with NULL pointer.
+ * \details Calls Crs_Init() with CRS_NULL_PTR pointer.
  *
  * \par Expected results
  * - CRS_REQUEST_ERROR, RCC and NVIC not called.
  */
 void Ut_Crs_Init_NullConfig_ReturnsError( void )
 {
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Init( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Init( CRS_NULL_PTR ) );
 }
 
 
@@ -1514,9 +1514,9 @@ void Ut_Crs_Get_Trimming_AutoTrimRunning_ReturnsHardwareValue( void )
 
 
 /**
- * \brief   Crs_Get_Trimming() rejects NULL pointer and not initialized module.
+ * \brief   Crs_Get_Trimming() rejects CRS_NULL_PTR pointer and not initialized module.
  *
- * \details Calls the function without Crs_Init() and with NULL after Crs_Init().
+ * \details Calls the function without Crs_Init() and with CRS_NULL_PTR after Crs_Init().
  *
  * \par Expected results
  * - CRS_REQUEST_ERROR in both cases, the output is not changed.
@@ -1530,7 +1530,7 @@ void Ut_Crs_Get_Trimming_InvalidCall_ReturnsError( void )
 
     UtCrs_Init_Default();
 
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_Trimming( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_Trimming( CRS_NULL_PTR ) );
 }
 
 /* ============================ SOFTWARE SYNC =============================== */
@@ -1621,9 +1621,9 @@ void Ut_Crs_Get_SyncState_Stopped_ReturnsOff( void )
 
 
 /**
- * \brief   Crs_Get_SyncState() rejects NULL pointer and not initialized module.
+ * \brief   Crs_Get_SyncState() rejects CRS_NULL_PTR pointer and not initialized module.
  *
- * \details Calls the function without Crs_Init() and with NULL after Crs_Init().
+ * \details Calls the function without Crs_Init() and with CRS_NULL_PTR after Crs_Init().
  *
  * \par Expected results
  * - CRS_REQUEST_ERROR in both cases, the output is not changed.
@@ -1637,7 +1637,7 @@ void Ut_Crs_Get_SyncState_InvalidCall_ReturnsError( void )
 
     UtCrs_Init_Default();
 
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_SyncState( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_SyncState( CRS_NULL_PTR ) );
 }
 
 
@@ -1762,9 +1762,9 @@ void Ut_Crs_Get_FrequencyError_ReturnsCaptureAndDirection( void )
 
 
 /**
- * \brief   Crs_Get_FrequencyError() rejects NULL pointer and not initialized module.
+ * \brief   Crs_Get_FrequencyError() rejects CRS_NULL_PTR pointer and not initialized module.
  *
- * \details Calls the function without Crs_Init() and with NULL after Crs_Init().
+ * \details Calls the function without Crs_Init() and with CRS_NULL_PTR after Crs_Init().
  *
  * \par Expected results
  * - CRS_REQUEST_ERROR in both cases, the output is not changed.
@@ -1781,7 +1781,7 @@ void Ut_Crs_Get_FrequencyError_InvalidCall_ReturnsError( void )
 
     UtCrs_Init_Default();
 
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_FrequencyError( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_FrequencyError( CRS_NULL_PTR ) );
 }
 
 /* =============================== ALL GETTERS ============================== */
@@ -1814,7 +1814,7 @@ void Ut_Crs_Getters_PendingFlags_WriteNoRegisterAndKeepFlags( void )
     CRS->ICR = 0u;
     UtCrs_Set_Events( UT_CRS_ISR_ALL, UT_CRS_ERROR_LARGE );
 
-    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, NULL, NVIC_REQUEST_OK );
+    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, CRS_NULL_PTR, NVIC_REQUEST_OK );
     Nvic_Get_PeriphIrq_Prio_IgnoreArg_irqPrio();
 
     UtCrs_Start_NoWriteCheck();
@@ -2821,22 +2821,22 @@ void Ut_Crs_Get_IrqPriority_Initialized_ReadsFromNvic( void )
 
     utCrs_NvicPrio = UT_CRS_IRQ_PRIO;
 
-    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, NULL, NVIC_REQUEST_OK );
+    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, CRS_NULL_PTR, NVIC_REQUEST_OK );
     Nvic_Get_PeriphIrq_Prio_IgnoreArg_irqPrio();
     Nvic_Get_PeriphIrq_Prio_ReturnThruPtr_irqPrio( &utCrs_NvicPrio );
     TEST_ASSERT_EQUAL( CRS_REQUEST_OK, Crs_Get_IrqPriority( &irqPrio ) );
     TEST_ASSERT_EQUAL_UINT32( UT_CRS_IRQ_PRIO, irqPrio );
 
-    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, NULL, NVIC_REQUEST_ERROR );
+    Nvic_Get_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_CRS, CRS_NULL_PTR, NVIC_REQUEST_ERROR );
     Nvic_Get_PeriphIrq_Prio_IgnoreArg_irqPrio();
     TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_IrqPriority( &irqPrio ) );
 }
 
 
 /**
- * \brief   Crs_Get_IrqPriority() rejects NULL pointer and not initialized module.
+ * \brief   Crs_Get_IrqPriority() rejects CRS_NULL_PTR pointer and not initialized module.
  *
- * \details Calls the function without Crs_Init() and with NULL after Crs_Init().
+ * \details Calls the function without Crs_Init() and with CRS_NULL_PTR after Crs_Init().
  *
  * \par Expected results
  * - CRS_REQUEST_ERROR in both cases, NVIC not called.
@@ -2849,7 +2849,7 @@ void Ut_Crs_Get_IrqPriority_InvalidCall_ReturnsError( void )
 
     UtCrs_Init_Default();
 
-    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_IrqPriority( NULL ) );
+    TEST_ASSERT_EQUAL( CRS_REQUEST_ERROR, Crs_Get_IrqPriority( CRS_NULL_PTR ) );
 }
 
 /* =================================== PINS ================================= */
@@ -3045,7 +3045,7 @@ static void UtCrs_Expect_Hsi48( rcc_FunctionState_t oscState, rcc_RequestState_t
 {
     utCrs_OscState = oscState;
 
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_HSI48, NULL, reqState );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_HSI48, CRS_NULL_PTR, reqState );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &utCrs_OscState );
 }
