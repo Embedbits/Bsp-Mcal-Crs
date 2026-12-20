@@ -49,18 +49,22 @@
 /* ========================== EXPORTED MACROS =============================== */
 
 /** Encodes the pin configuration (port, pin, alternate function) into one pin item */
-#define CRS_PIN_BIT_MASK_ENCODE( PORT_ID, PIN_ID, AF_ID )   ( ( ( PORT_ID ) << CRS_PIN_PORT_BIT_OFFSET ) | \
-                                                              ( ( PIN_ID  ) << CRS_PIN_PIN_BIT_OFFSET  ) | \
-                                                              ( ( AF_ID   ) << CRS_PIN_AF_BIT_OFFSET   )   )
+#define CRS_PIN_BIT_MASK_ENCODE( PORT_ID, PIN_ID, AF_ID )           \
+    ( ( (uint32_t)( PORT_ID ) << CRS_PIN_PORT_BIT_OFFSET ) |        \
+      ( (uint32_t)( PIN_ID  ) << CRS_PIN_PIN_BIT_OFFSET  ) |        \
+      ( (uint32_t)( AF_ID   ) << CRS_PIN_AF_BIT_OFFSET   )   )
 
 /** Extracts the port identification from the encoded pin item */
-#define CRS_PIN_DECODE_PORT( CODED_VAL )    ( ( ( CODED_VAL ) >> CRS_PIN_PORT_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
+#define CRS_PIN_DECODE_PORT( CODED_VAL )    \
+    ( ( (uint32_t)( CODED_VAL ) >> CRS_PIN_PORT_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
 
 /** Extracts the pin identification from the encoded pin item */
-#define CRS_PIN_DECODE_PIN( CODED_VAL )     ( ( ( CODED_VAL ) >> CRS_PIN_PIN_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
+#define CRS_PIN_DECODE_PIN( CODED_VAL )     \
+    ( ( (uint32_t)( CODED_VAL ) >> CRS_PIN_PIN_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
 
 /** Extracts the alternative function identification from the encoded pin item */
-#define CRS_PIN_DECODE_AF( CODED_VAL )      ( ( ( CODED_VAL ) >> CRS_PIN_AF_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
+#define CRS_PIN_DECODE_AF( CODED_VAL )      \
+    ( ( (uint32_t)( CODED_VAL ) >> CRS_PIN_AF_BIT_OFFSET ) & CRS_PIN_FIELD_MASK )
 
 /* ============================== TYPEDEFS ================================== */
 

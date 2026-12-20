@@ -510,10 +510,9 @@ static uint32_t ItCrs_Get_Time_ms( void )
  */
 static void ItCrs_Wait_Counts( uint32_t counts )
 {
-    uint32_t       nowCount = ItCrs_Get_Counter();
-    const uint32_t endCount = nowCount + counts;
+    const uint32_t endCount = ItCrs_Get_Counter() + counts;
 
-    for( ; endCount > nowCount; nowCount = ItCrs_Get_Counter() )
+    for( uint32_t nowCount = ItCrs_Get_Counter(); endCount > nowCount; nowCount = ItCrs_Get_Counter() )
     {
         /* Waiting for the reference timer */
     }
@@ -532,10 +531,9 @@ static void ItCrs_Wait_Counts( uint32_t counts )
 static crs_SyncState_t ItCrs_Wait_SyncState( crs_SyncState_t required, uint32_t timeout_ms )
 {
     crs_SyncState_t syncState = CRS_SYNC_OFF;
-    uint32_t        nowTime   = ItCrs_Get_Time_ms();
-    const uint32_t  endTime   = nowTime + timeout_ms;
+    const uint32_t  endTime   = ItCrs_Get_Time_ms() + timeout_ms;
 
-    for( ;
+    for( uint32_t nowTime = ItCrs_Get_Time_ms();
          ( endTime  >  nowTime   ) &&
          ( required != syncState );
          nowTime = ItCrs_Get_Time_ms() )
@@ -556,10 +554,9 @@ static crs_SyncState_t ItCrs_Wait_SyncState( crs_SyncState_t required, uint32_t 
  */
 static void ItCrs_Wait_ErrorCnt( uint32_t timeout_ms )
 {
-    uint32_t       nowTime = ItCrs_Get_Time_ms();
-    const uint32_t endTime = nowTime + timeout_ms;
+    const uint32_t endTime = ItCrs_Get_Time_ms() + timeout_ms;
 
-    for( ;
+    for( uint32_t nowTime = ItCrs_Get_Time_ms();
          ( endTime >  nowTime        ) &&
          ( 0u      == itCrs_ErrorCnt );
          nowTime = ItCrs_Get_Time_ms() )
@@ -579,10 +576,9 @@ static void ItCrs_Wait_ErrorCnt( uint32_t timeout_ms )
 static rcc_FunctionState_t ItCrs_Wait_Lse( uint32_t timeout_ms )
 {
     rcc_FunctionState_t lseState = RCC_FUNCTION_INACTIVE;
-    uint32_t            nowTime  = ItCrs_Get_Time_ms();
-    const uint32_t      endTime  = nowTime + timeout_ms;
+    const uint32_t      endTime  = ItCrs_Get_Time_ms() + timeout_ms;
 
-    for( ;
+    for( uint32_t nowTime = ItCrs_Get_Time_ms();
          ( endTime              >  nowTime  ) &&
          ( RCC_FUNCTION_ACTIVE  != lseState );
          nowTime = ItCrs_Get_Time_ms() )
@@ -604,7 +600,7 @@ static void ItCrs_Start_Lse( void )
     rcc_ConfigStruct_t rccConfig;
 
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Get_DefaultConfig( &rccConfig ) );
-    rccConfig.LSE_ClockType = RCC_LSE_TYPE_CRYSTAL;
+    rccConfig.LseClockType = RCC_LSE_TYPE_CRYSTAL;
 
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Init( &rccConfig ) );
 }
